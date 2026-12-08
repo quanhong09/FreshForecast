@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FreshForecast Bake Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* DIRECTION
+   Product   a 5am planning tool that tells a bakery manager how much of each product to bake tomorrow, line by line, with sign-off
+   Character calm, exact, a little warm
+   World     the production sheet clipped beside the oven: flour-white paper, oven-black ink, the crust of a good bake
+   Moments   the sales forecast chart (six weeks running into the 7-day band, tomorrow's bake marked); the range bars in the sheet
+   Signature the bake quantity as a small mono "Bake 219" ticket: chart marker, Recommended column, headline figure */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f5f3,#131211);--s1:light-dark(#ffffff,#1b1a18);--s2:light-dark(#f1efec,#242220);
+--ink:light-dark(#1c1917,#f2efeb);--ink2:light-dark(#57534e,#b3ada6);--mut:light-dark(#857f78,#827c75);
+--line:light-dark(rgb(28 25 23/.09),rgb(242 239 235/.09));--line2:light-dark(rgb(28 25 23/.16),rgb(242 239 235/.16));
+--acc:light-dark(#a8571a,#e39b54);--accS:light-dark(#f7ebe0,#33261a);--accT:light-dark(#8f4912,#eaa96a);
+--good:light-dark(#3d7a4c,#7fbf8e);--bad:light-dark(#b3463b,#e8877c);--warn:light-dark(#a8571a,#e39b54);
+--btn:light-dark(#a8571a,#f2efeb);--btnT:light-dark(#ffffff,#1c1917);
+--ease:cubic-bezier(.2,.7,.2,1);--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;
+--crust:var(--acc);--teal:var(--acc);--card:var(--s1);--pan:var(--s1);--soft:var(--s2);--red:var(--bad);--ok:var(--good)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;font-weight:500}
+h1{font-size:20px;line-height:28px}
+h2{font-size:16px;line-height:24px;margin-bottom:12px}
+p{margin:0}
+a{color:var(--accT)}
+.mono{font-family:var(--mono)}
+/* shell */
+.app{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:24px;padding:20px 12px;background:var(--s1);border-right:1px solid var(--line);z-index:20}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;padding:0 8px;height:32px;color:var(--ink)}
+.brand svg{color:var(--acc);flex:none}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;align-items:center;gap:10px;height:36px;padding:0 8px;border-radius:8px;color:var(--ink2);text-decoration:none;font-weight:500;font-size:14px;border:1px solid transparent;transition:background-color .15s var(--ease),color .15s var(--ease)}
+nav a svg{flex:none;color:var(--mut)}
+nav a:hover{background:var(--s2);color:var(--ink)}
+nav a[aria-current=page]{background:var(--s2);color:var(--ink);border-color:var(--line)}
+nav a[aria-current=page] svg{color:var(--ink2)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.status{margin:auto 0 0;padding:16px 8px 4px;border-top:1px solid var(--line);display:grid;gap:12px;font-size:13px}
+.status dt{color:var(--mut);font-size:12px}
+.status dd{margin:0;color:var(--ink);font-weight:500}
+.status a{font-weight:500;text-decoration:none}
+.status a:hover{text-decoration:underline}
+/* main */
+.main{padding:24px 32px 40px;width:100%}
+.topbar{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px 24px;margin-bottom:24px}
+.psub{color:var(--ink2);font-size:13px;margin-top:4px}.psub b{color:var(--ink);font-weight:500}
+.tb-r{display:flex;align-items:center;gap:8px}
+.range{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--s1);border-radius:8px;padding:0 12px;height:36px;font:13px var(--mono);color:var(--ink2);white-space:nowrap}
+.range svg{color:var(--mut)}
+.iconbtn{height:36px;width:36px;padding:0}
+main section{display:flex;flex-direction:column;gap:24px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:16px}
+.card-h h2{margin:0}
+.meta{font:12px var(--mono);color:var(--mut)}
+.hero{padding:4px 0 0}
+.hero-t{font-size:28px;line-height:36px;font-weight:500;letter-spacing:-.01em;margin:0;max-width:64ch;text-wrap:balance}
+.lede{color:var(--ink2);margin-top:8px;max-width:72ch}
+/* signature: bake ticket */
+.ticket{display:inline-block;font:500 .9em/1.3 var(--mono);color:var(--accT);background:var(--accS);border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);border-radius:4px;padding:0 6px;font-variant-numeric:tabular-nums}
+.hero-t .ticket{font-size:.86em;padding:0 8px;vertical-align:2px}
+/* stats strip */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));background:var(--s1);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stat{padding:20px;border-left:1px solid var(--line);margin-left:-1px}
+.stat .k{font-size:13px;color:var(--ink2)}
+.stat .big{font-size:28px;line-height:36px;font-weight:500;margin-top:8px;font-variant-numeric:tabular-nums}
+.stat .big.txt{font-size:20px;line-height:28px;padding-top:4px}
+.stat .big small{font-size:16px;color:var(--mut);font-weight:400}
+.stat .d{font-size:13px;margin-top:4px;color:var(--ink2)}
+.up{color:var(--good)!important}.dn{color:var(--bad)!important}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:16px}
+.fig1{background:var(--s1);padding:12px 16px}.fig1 .k{font-size:12px;color:var(--mut)}
+/* charts */
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--ink2);align-items:center}
+.key i{display:inline-block;width:16px;margin-right:8px;vertical-align:middle}
+.fig{position:relative;min-height:360px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font:12px var(--mono);fill:var(--mut);paint-order:stroke;stroke:var(--s1);stroke-width:4px;stroke-linejoin:round}
+svg text.nost{stroke:none}
+svg text.lbl{font:13px var(--sans);fill:var(--ink2)}
+.tip{position:absolute;pointer-events:none;background:var(--s1);border:1px solid var(--line2);box-shadow:0 4px 12px rgb(0 0 0/.08);border-radius:8px;padding:8px 12px;font-size:13px;transform:translate(-50%,calc(-100% - 12px));white-space:nowrap;z-index:5}
+.tip b{font-weight:500;display:block}
+.tip .mono{color:var(--ink2)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.g73{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+/* ranked mix list */
+.mix{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.mix li{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;height:32px;padding:0 8px;border-radius:8px;cursor:pointer;font-size:14px;transition:background-color .15s var(--ease)}
+.mix li:hover{background:var(--s2)}
+.mix li.on{background:var(--s2)}
+.mix li span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mix .bar{height:6px;border-radius:3px;background:var(--s2)}
+.mix .bar b{display:block;height:100%;border-radius:3px;background:var(--line2)}
+.mix li.on .bar b{background:var(--acc)}
+.mix li span:last-child{text-align:right;font:13px var(--mono);color:var(--ink2);font-variant-numeric:tabular-nums}
+.mix li.rest{cursor:default}
+/* lists */
+.list{display:grid}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0;padding-top:0}
+.row b{font-weight:500}
+.row p{grid-column:1/-1;font-size:13px;color:var(--ink2)}
+.row .fig-v{font:500 13px var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+.ins{grid-template-columns:8px minmax(0,1fr) auto;align-items:baseline}
+.ins p{grid-column:2/-1}
+.ins .lv{font-size:12px;color:var(--mut)}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--mut);align-self:center}
+.sdot.h{background:var(--bad)}.sdot.m{background:var(--warn)}.sdot.l{background:var(--good)}
+.cmp{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.5em;gap:12px;align-items:center;font-size:14px;height:32px}
+.cmp .bar{height:8px;border-radius:4px;background:var(--s2)}
+.cmp .bar b{display:block;height:100%;border-radius:4px;background:var(--line2)}
+.cmp.lead .bar b{background:var(--acc)}
+.cmp.lead span:first-child{font-weight:500}
+.cmp span:last-child{text-align:right;font:13px var(--mono);font-variant-numeric:tabular-nums}
+.mrow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.mrow:first-of-type{margin-top:12px}
+.mrow span:first-child{color:var(--ink2)}.mrow span:last-child{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+/* controls */
+.btn,button{font:500 14px var(--sans);border-radius:8px;height:36px;padding:0 16px;cursor:pointer;border:1px solid var(--line2);background:var(--s1);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .15s var(--ease)}
+.btn:hover,button:hover{background:var(--s2)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.pri{background:var(--btn);border-color:var(--btn);color:var(--btnT)}
+button.pri:hover{background:color-mix(in srgb,var(--btn) 88%,var(--ink))}
+button.sm{height:32px;padding:0 12px;font-size:13px}
+button.on{background:var(--s2);border-color:var(--line2)}
+.wide{width:100%}
+select,input{font:14px var(--sans);color:var(--ink);background:var(--s1);border:1px solid var(--line2);border-radius:8px;padding:0 8px;height:36px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;align-items:center}
+.prog{flex:1 1 160px;max-width:240px;display:grid;gap:4px;font-size:12px;color:var(--ink2);margin-left:auto}
+.prog .bar{height:4px;border-radius:2px;background:var(--s2);overflow:hidden}
+.prog .bar span{display:block;height:100%;background:var(--acc);transform-origin:left;transform:scaleX(0);transition:transform .3s var(--ease)}
+/* tables */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12px;font-weight:500;color:var(--mut);text-align:right;padding:8px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;height:48px}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+#sheet tbody tr{cursor:pointer}
+tbody tr:hover td{background:color-mix(in srgb,var(--s2) 60%,transparent)}
+tr.sel td{background:var(--s2)!important}
+tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
+td input{width:5.5em;text-align:right;height:32px}
+.rb{position:relative;display:inline-block;width:112px;height:8px;vertical-align:middle;border-radius:4px;background:var(--s2)}
+.rb b{position:absolute;top:0;bottom:0;border-radius:4px;background:color-mix(in srgb,var(--acc) 32%,transparent)}
+.rb i{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:var(--acc)}
+.rb u{position:absolute;top:-4px;width:8px;height:16px;margin-left:-4px;border:1.5px solid var(--ink);border-radius:2px;background:var(--s1);text-decoration:none}
+.flag{font-size:12px;color:var(--bad);margin-left:8px;font-weight:500}
+.st{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--good)}
+.st.e::before{background:var(--warn)}
+.chip{font:12px var(--mono);color:var(--mut)}
+.chip.w{color:var(--bad)}.chip.a{color:var(--good)}
+.note{font-size:13px;color:var(--ink2);margin-top:12px}
+.warn{border-left:2px solid var(--bad);background:color-mix(in srgb,var(--bad) 6%,transparent);border-radius:0 8px 8px 0;padding:12px 16px;margin-top:16px;font-size:14px}
+.rows{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center;font-size:14px}
+.rows .t{position:relative;height:8px}
+.rows .t b{position:absolute;top:0;height:8px;border-radius:2px}
+.rows .t .z{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--line2)}
+.rows .v{font:13px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.drop{border:1.5px dashed var(--line2);border-radius:12px;padding:32px 20px;text-align:center;background:var(--s1);transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.drop svg{color:var(--mut);margin-bottom:8px}
+.drop.on{border-color:var(--acc);background:var(--accS)}
+.drop label{color:var(--accT);font-weight:500;cursor:pointer;text-decoration:underline}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:16px}
+.set label{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.set input{width:100%}
+pre{background:var(--s2);border-radius:8px;padding:12px;font:12px/1.5 var(--mono);overflow-x:auto;margin:8px 0}
+ul{margin:8px 0 0;padding-left:20px}li{margin:4px 0}
+[hidden]{display:none!important}
+.fresh{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-top:8px;font-size:13px;color:var(--ink2)}
+.fresh b{color:var(--ink);font-weight:500}
+.fresh a{font-weight:500}
+.radio{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;cursor:pointer}
+.radio input{width:16px;height:16px;accent-color:var(--acc)}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.foot{text-align:center;color:var(--mut);font-size:12px;margin-top:32px}
+@media(prefers-reduced-motion:no-preference){
+  .rv{animation:rise .3s var(--ease) both;animation-delay:calc(var(--i,0)*40ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(4px)}}
+  .flash{animation:fade .3s var(--ease) both}
+  .fin{animation:fade .3s var(--ease) both}
+  @keyframes fade{from{opacity:0}}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:1100px){.g73{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{height:auto;flex-direction:row;align-items:center;gap:8px;padding:8px 16px;border-right:0;border-bottom:1px solid var(--line)}
+  .status{display:none}
+  .brand{padding:0}
+  nav{flex-direction:row;overflow-x:auto;margin-left:auto}
+  nav a{white-space:nowrap}
+  .g2{grid-template-columns:minmax(0,1fr)}
+  .main{padding:24px}
+}
+@media(max-width:600px){
+  .brand span{display:none}
+  nav a svg{display:none}
+  .main{padding:16px 16px 32px}
+  .card{padding:16px}
+  .hero-t{font-size:22px;line-height:30px}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat{padding:16px;border-top:1px solid var(--line);margin-top:-1px}
+  .stat .big{font-size:22px;line-height:28px}
+  table{font-size:13px}th,td{padding:6px 4px}
+  .stack thead{display:none}.stack tr{display:grid;grid-template-columns:1fr 1fr;padding:8px 0;border-bottom:1px solid var(--line)}
+  .stack td{display:flex;justify-content:space-between;gap:8px;border:0;padding:4px 8px;height:auto}.stack td:first-child{grid-column:1/-1;font-weight:500}
+  .stack td::before{content:attr(data-l);color:var(--mut);font-weight:400}.stack td:first-child::before{content:none}
+  .stack td.rng{display:none}
+  .fig{min-height:280px}
+  .range{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13c0-5 3.6-8 8-8s8 3 8 8v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 9l2 3M13 8l2 3"/></svg><span>FreshForecast</span></div>
+  <nav aria-label="Sections">
+    <a href="#plan"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Bake plan</a>
+    <a href="#performance"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Performance</a>
+    <a href="#upload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Upload data</a>
+  </nav>
+  <dl class="status">
+    <div><dt>Forecast engine</dt><dd id="sEngine"></dd></div>
+    <div><dt>Sales through</dt><dd id="sThrough"></dd></div>
+    <div><dt>Planning for</dt><dd id="sFor"></dd></div>
+    <a href="#performance">How accurate is it?</a>
+  </dl>
+</aside>
+<div class="main">
+<header class="topbar">
+  <div><h1 id="pageTitle">Bake plan</h1><p class="psub" id="src"></p></div>
+  <div class="tb-r"><span class="range" id="rangeChip"></span><button class="iconbtn" id="themeBtn" aria-label="Switch light or dark theme"></button></div>
+</header>
+<main>
+<section id="v-plan">
+  <div class="hero">
+    <h2 class="hero-t" id="planTitle"></h2>
+    <p class="fresh" id="fresh" role="status"></p>
+    <p class="lede" id="planLede"></p>
+    <div class="warn" id="engineWarn" hidden>These forecasts come from the in-browser preview engine (a weekday-adjusted average with an empirical range), not Chronos. In production, the file goes to the FreshForecast API, which runs Chronos-T5-Small.</div>
+  </div>
+  <div class="stats" id="planFigs"></div>
+  <div class="card">
+    <div class="card-h"><h2>Sales and 7-day forecast</h2>
+      <div class="ctl"><label for="skuSel" class="meta">Product</label><select id="skuSel"></select><button class="sm" id="tourBtn" aria-pressed="false"></button></div></div>
+    <div class="key" style="margin-bottom:8px"><span><i style="border-top:2px solid var(--ink2)"></i>Units sold</span><span><i style="border-top:2px dashed var(--acc)"></i>Most likely (P50)</span><span><i style="height:8px;background:color-mix(in srgb,var(--acc) 22%,transparent);border-radius:2px"></i>Likely range (P10–P90)</span><span><i style="border-top:1px dashed var(--mut)"></i>7-day average</span></div>
+    <div class="fig" id="planFig"><svg id="planSvg" role="img" aria-label="Sales history and 7-day forecast for the selected product"></svg><div class="tip" id="planTip" hidden></div></div>
+  </div>
+  <div class="g2">
+    <div class="card"><div class="card-h"><h2>Tomorrow’s bake by product</h2><span class="meta" id="mixTot"></span></div><ol class="mix" id="mix" aria-label="Recommended bake by product, largest first"></ol></div>
+    <div class="card"><div class="card-h"><h2>What moves demand</h2><span class="meta">Next 7 days</span></div><div class="list" id="drivers"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Five largest products</h2><span class="meta">Click a name to chart it</span></div>
+    <div class="fig" style="min-height:240px"><svg id="multiSvg" role="img" aria-label="History and forecast for the five largest products"></svg></div>
+  </div>
+  <div class="g73">
+    <div class="card"><div class="card-h"><h2>Before you bake</h2><button class="sm" id="toSheet">Open production sheet</button></div><div class="list" id="insights"></div></div>
+    <div class="card"><div class="card-h"><h2>Model performance</h2><a href="#performance" class="meta" style="color:var(--accT)">Details</a></div><div id="model"></div></div>
+  </div>
+  <div class="card" id="sheetCard">
+    <h2>Production sheet</h2>
+    <p class="note" style="margin-top:-8px">Edit any quantity before approving. Nothing goes to the oven until a line is approved. "Check" marks products whose likely range is wider than 120% of the likely value. Click a row to chart it.</p>
+    <div class="acts"><button class="pri" id="approveAll">Approve all pending</button><button id="resetPlan">Reset to recommendations</button><button id="copyPlan">Copy approved plan (CSV)</button><span class="note" id="copyMsg" role="status" style="margin:0"></span>
+      <div class="prog"><span id="progTxt"></span><div class="bar"><span id="progBar"></span></div></div></div>
+    <div class="scroll"><table class="stack" id="sheet"><thead><tr><th>Product</th><th>Low (P10)</th><th>Likely (P50)</th><th>High (P90)</th><th>Range</th><th>7-day avg</th><th>Recommended</th><th>Approved qty</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    <textarea id="copyBox" hidden rows="6" style="width:100%;margin-top:12px;font:13px var(--mono)"></textarea>
+  </div>
+</section>
+
+<section id="v-performance" hidden>
+  <div class="hero"><h2 class="hero-t">Chronos earned CAD 11,385 more than the moving average across 6,000 bake decisions</h2>
+  <p class="lede">Rolling backtest on the French bakery data: 20 products × the last 300 trading days (Nov 2021 to Sep 2022). Each day, every method saw only earlier sales. Sales are treated as demand, costs as 35% of price, EUR converted at 1.50.</p></div>
+  <div class="stats" id="perfFigs"></div>
+  <div class="g2">
+    <div class="card"><h2>Forecast error by days ahead</h2><div class="key" style="margin-bottom:8px"><span><i style="border-top:2px solid var(--acc)"></i>Chronos</span><span><i style="border-top:2px solid var(--ink2)"></i>7-day average</span><span><i style="border-top:2px dashed var(--mut)"></i>Same-weekday average</span></div><div class="fig" style="min-height:280px"><svg id="wapeSvg" role="img" aria-label="Forecast error (WAPE) by horizon for three methods"></svg></div><p class="note">WAPE: total absolute error as a share of units sold. Lower is better. Chronos's P10–P90 range held actual sales <span id="covTxt"></span> of the time (target 80%).</p></div>
+    <div class="card"><h2>Gain over the moving average, by month</h2><div class="rows" id="monthRows"></div><p class="note">Net of the CAD 0.10 operating cost per decision. Chronos came out ahead every month, including the July–September surge where simpler rules lost the most.</p></div>
+  </div>
+  <div class="g2">
+    <div class="card"><h2>Where the gain comes from</h2><div class="rows" id="skuRows"></div><p class="note">The three highest-volume products carry 96% of the gain. Low-volume items are close to break-even, so simple rules may be enough for them.</p>
+      <h2 style="margin-top:24px">If unit cost differs</h2><div class="scroll"><table id="sensTbl"><thead><tr><th>Cost as % of price</th><th>Value per decision</th><th>Annual value</th></tr></thead><tbody></tbody></table></div></div>
+    <div class="card"><h2>Policy comparison</h2><div class="scroll"><table id="polTbl"><thead><tr><th>Policy</th><th>Waste CAD</th><th>Lost units</th><th>Stockout days</th><th>vs MA CAD</th></tr></thead><tbody></tbody></table></div>
+      <h2 style="margin-top:24px">Pitch assumption vs measured</h2><div class="scroll"><table id="pvmTbl"><thead><tr><th>Metric</th><th>Pitch</th><th>Measured</th></tr></thead><tbody></tbody></table></div></div>
+  </div>
+  <div class="card" id="quick" hidden><h2>Quick check on your uploaded data</h2><p class="note" style="margin:-4px 0 12px">Preview engine vs 7-day average, day-ahead error over the last 28 trading days. This is not a Chronos result; run the backtest notebook for that.</p><div class="scroll"><table id="quickTbl"><thead><tr><th>Product</th><th>Preview engine WAPE</th><th>7-day avg WAPE</th></tr></thead><tbody></tbody></table></div></div>
+  <div class="card"><h2>Read these results with care</h2><ul><li>The data has no production counts, so daily sales stand in for demand. That understates the cost of running out for every method.</li><li>Unit costs are assumed (35% of price). The gain stays between CAD 11,400 and 13,500 a year from 25% to 50%.</li><li>One bakery, one period. The 90% interval covers which days were sampled, not every source of uncertainty.</li><li>Success rate is 49%, below the pitch's 75%, but wins average CAD 7.65 and losses CAD 2.50, so the break-even rate is about 26%.</li></ul></div>
+</section>
+
+<section id="v-upload" hidden>
+  <div class="hero"><h2 class="hero-t">Upload sales data</h2>
+  <p class="lede">Upload your sales history once, then add each new day’s sales. Every upload moves the bake plan to the latest date. Files are read and stored in this browser only; no customer data is needed or accepted.</p></div>
+  <div class="drop" id="drop"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><p style="font-weight:500">Drop a CSV file here</p><p class="note" style="margin-top:4px">or <label for="file">choose a file</label><input type="file" id="file" accept=".csv,text/csv" hidden></p><p class="note" id="nextHint"></p></div>
+  <div class="card" id="mergeBox" hidden><p style="font-weight:500">When the next file arrives</p>
+    <label class="radio"><input type="radio" name="mode" id="modeAdd" value="add" checked>Add to the data on file (days in the new file replace the same days already stored)</label>
+    <label class="radio"><input type="radio" name="mode" id="modeReplace" value="replace">Replace the data on file</label></div>
+  <div class="warn" id="upErr" hidden role="alert"></div>
+  <div class="card" id="report" hidden></div>
+  <div class="g2">
+    <div class="card"><h2>Settings</h2><div class="set">
+      <div><label for="costPct">Unit cost, % of price</label><input id="costPct" type="number" min="5" max="95" step="1" value="35"></div>
+      <div><label for="fx">Price to CAD rate</label><input id="fx" type="number" min="0.01" step="0.01" value="1.50"></div>
+      <div><label for="nSku">Products to plan</label><input id="nSku" type="number" min="1" max="60" step="1" value="20"></div>
+      <div><label for="cov">Min. days sold, % of trading days</label><input id="cov" type="number" min="0" max="100" step="5" value="85"></div>
+    </div><p class="note">The bake target is the (1 − cost%) percentile of the forecast: at 35% cost, bake to the 65th percentile, because a missed sale costs more than a leftover.</p>
+    <div class="acts"><button class="pri" id="runBtn" disabled>Rebuild plan</button><span class="note" id="setMsg" role="status" style="margin:0"></span></div></div>
+    <div class="card"><h2>Accepted formats</h2>
+      <p><b style="font-weight:500">Point-of-sale transactions</b> (one row per item sold)</p><pre>date,article,Quantity,unit_price
+2022-09-30,CROISSANT,2,"1,10 €"</pre>
+      <p style="margin-top:12px"><b style="font-weight:500">Daily sales</b> (one row per product per day)</p><pre id="tpl">date,product,units_sold,selling_price,unit_cost
+2022-09-30,Croissant,64,1.65,0.58</pre>
+      <button class="sm" id="copyTpl">Copy daily template</button>
+      <p class="note">Dates as YYYY-MM-DD. Days with no rows at all count as closed: no bake, not used for scoring. Returns (negative quantities) are netted out. unit_cost is optional; the setting is used when it is missing.</p></div>
+  </div>
+  <div class="card" id="histPanel" hidden><h2>Data on file</h2><p class="note" id="histSum" style="margin-top:-8px"></p>
+    <div class="scroll"><table id="histTbl"><thead><tr><th>File</th><th>Period</th><th>Rows</th><th>Added</th></tr></thead><tbody></tbody></table></div>
+    <div class="acts"><button id="clearBtn">Clear uploaded data</button><button id="clearYes" class="danger" hidden>Yes, clear it and show the demo</button><button id="clearNo" hidden>Keep it</button></div></div>
+</section>
+</main>
+<p class="foot">FreshForecast · forecasts by Chronos-T5-Small · every bake line needs a manager’s approval</p>
+</div>
+</div>
+
+<script>
+{
+const DEMO = {"lastDate":"2022-09-30","histStart":"2022-08-20","skus":[{"sku":"SKU001","name":"Traditional Baguette","price":1.95,"cost":0.68,"hist":[452,574,369,280,311,273,221,289,367,195,183,155,null,129,214,258,157,105,123,115,134,181,292,160,106,119,122,131,191,246,null,124,108,101,120,198,265,160,136,115,148,141],"fc":[[181.2,209.6,239.6],[233.4,256.0,281.6],[137.6,157.2,183.0],[115.3,139.2,172.2],[109.2,146.7,178.3],[109.3,148.2,193.3],[119.8,151.2,187.8]],"ma":166.1,"wd":[196.0,265.2,168.0,117.8,116.2,121.5,131.5],"bake":219},{"sku":"SKU002","name":"Croissant","price":1.8,"cost":0.63,"hist":[109,179,84,49,59,51,52,49,130,47,38,34,null,31,48,76,48,17,19,25,37,53,113,28,18,21,21,28,57,81,null,13,19,29,28,43,91,26,25,20,27,38],"fc":[[58.7,76.1,92.9],[22.9,96.5,114.4],[16.7,25.4,35.2],[13.0,19.9,31.1],[14.9,22.9,32.2],[16.1,25.4,34.1],[24.1,36.5,48.4]],"ma":38.6,"wd":[50.2,90.2,37.2,18.2,19.8,25.5,32.8],"bake":83},{"sku":"SKU003","name":"Pain Au Chocolat","price":1.95,"cost":0.68,"hist":[83,141,72,61,60,30,57,59,76,38,37,43,null,26,30,39,45,16,31,27,40,40,92,18,26,20,25,27,36,63,null,14,23,23,38,38,62,22,22,17,36,32],"fc":[[40.9,58.1,76.0],[22.1,64.9,81.8],[14.0,22.1,34.3],[13.9,24.0,32.2],[14.8,22.1,29.9],[15.9,26.0,38.0],[23.0,33.6,49.1]],"ma":32.7,"wd":[36.0,64.0,30.8,19.5,22.8,27.8,34.2],"bake":66},{"sku":"SKU004","name":"Banette","price":1.73,"cost":0.6,"hist":[74,73,49,67,42,37,43,51,48,50,39,29,null,28,43,45,30,30,14,28,25,40,38,30,17,20,24,22,25,38,null,30,17,30,30,30,30,30,30,22,30,30],"fc":[[21.1,30.9,43.9],[22.0,33.5,48.0],[21.8,32.5,45.4],[15.0,24.0,34.3],[13.0,19.9,28.2],[15.0,22.0,31.0],[19.1,26.9,37.1]],"ma":28.9,"wd":[34.5,37.8,35.0,26.8,18.2,28.0,26.8],"bake":35},{"sku":"SKU005","name":"Baguette","price":1.5,"cost":0.53,"hist":[61,73,50,42,47,35,37,43,46,39,35,16,null,34,38,43,21,19,18,20,25,31,41,26,27,22,26,25,34,47,null,20,11,34,12,28,36,18,34,23,30,35],"fc":[[23.0,36.6,47.9],[25.9,39.9,52.3],[21.0,33.0,42.1],[15.0,24.1,34.1],[14.1,19.9,29.9],[15.0,21.9,31.0],[19.1,28.5,39.1]],"ma":29.1,"wd":[32.8,41.8,26.0,25.0,18.5,27.5,24.2],"bake":40},{"sku":"SKU006","name":"Cereal Baguette","price":2.02,"cost":0.71,"hist":[8,17,20,13,10,14,11,12,20,10,10,1,null,10,8,10,8,8,7,4,8,9,8,8,9,6,4,5,5,8,null,11,4,6,8,7,10,8,10,3,0,14],"fc":[[4.0,9.5,17.0],[3.9,9.0,16.0],[3.9,8.0,18.0],[2.0,8.0,17.0],[4.0,9.0,18.0],[3.0,9.0,16.0],[2.0,8.0,17.0]],"ma":7.4,"wd":[7.2,9.0,8.5,9.5,5.0,3.5,8.8],"bake":11},{"sku":"SKU007","name":"Special Bread","price":3.9,"cost":1.36,"hist":[14,14,11,10,10,12,7,8,12,8,8,3,null,7,8,8,8,4,5,4,6,18,12,10,4,7,6,7,11,12,null,8,10,7,8,8,12,7,8,10,7,10],"fc":[[6.9,10.0,14.0],[6.0,10.0,14.0],[5.0,9.0,14.0],[5.9,9.5,15.1],[4.0,8.0,13.0],[4.9,8.0,13.0],[4.0,8.5,13.1]],"ma":8.9,"wd":[11.2,11.0,8.2,6.0,8.0,6.0,7.8],"bake":11},{"sku":"SKU008","name":"Tartelette","price":3.3,"cost":1.16,"hist":[13,19,12,10,9,10,3,12,12,3,9,1,null,7,6,8,6,9,7,4,10,4,14,8,1,4,2,4,16,17,null,0,0,7,3,2,16,3,4,10,3,3],"fc":[[2.0,8.0,14.1],[2.0,7.0,16.2],[2.0,8.0,15.0],[1.0,5.5,12.0],[1.0,5.0,11.1],[1.0,5.0,10.0],[2.0,6.0,16.0]],"ma":5.9,"wd":[7.0,13.8,5.0,3.5,5.2,4.0,5.0],"bake":9},{"sku":"SKU009","name":"Boule 400G","price":2.55,"cost":0.89,"hist":[12,12,8,8,10,8,9,10,10,8,8,2,null,9,6,7,5,4,5,5,6,5,10,10,2,8,7,3,7,12,null,7,4,2,6,4,14,4,8,2,3,10],"fc":[[3.9,8.0,13.0],[4.0,8.0,14.0],[3.0,7.0,11.0],[3.0,5.5,10.0],[2.0,4.5,8.0],[2.0,5.0,8.0],[3.0,6.0,11.0]],"ma":6.4,"wd":[5.5,10.8,6.8,5.2,4.8,4.2,6.2],"bake":9},{"sku":"SKU010","name":"Campagne","price":3.0,"cost":1.05,"hist":[16,27,10,8,10,10,6,6,9,5,6,5,null,5,7,10,4,5,4,5,3,10,10,8,5,5,5,5,7,9,null,5,4,2,3,5,10,3,5,5,5,10],"fc":[[3.0,7.0,12.0],[3.0,8.0,12.1],[2.0,6.0,10.1],[2.0,5.0,10.0],[2.0,5.0,10.0],[2.0,5.0,10.0],[2.0,5.0,12.0]],"ma":6.1,"wd":[7.2,9.8,5.0,5.0,4.5,4.2,5.2],"bake":8},{"sku":"SKU011","name":"Cookie","price":1.73,"cost":0.6,"hist":[21,15,14,10,9,16,11,7,12,5,8,10,null,13,4,10,4,6,4,9,1,7,2,2,2,1,6,2,2,3,null,7,3,1,1,4,8,0,4,4,7,6],"fc":[[1.0,5.0,9.0],[2.0,6.0,11.0],[3.0,6.0,11.0],[1.0,5.0,11.0],[2.0,5.0,11.0],[1.0,5.0,10.1],[1.0,5.0,10.0]],"ma":4.7,"wd":[4.2,5.8,2.8,4.8,3.0,5.8,2.5],"bake":7},{"sku":"SKU012","name":"Complet","price":2.85,"cost":1.0,"hist":[10,9,10,7,11,3,4,6,10,6,6,5,null,7,8,8,5,3,4,5,3,6,6,3,6,3,6,5,6,5,null,4,4,4,4,4,4,4,4,3,4,5],"fc":[[2.0,4.0,6.0],[2.0,4.0,7.0],[2.0,4.0,6.0],[2.0,5.0,6.0],[2.0,4.0,6.1],[2.0,4.0,7.0],[2.0,5.0,7.0]],"ma":4.0,"wd":[6.0,5.8,4.5,4.2,3.5,4.8,4.2],"bake":6},{"sku":"SKU013","name":"Ficelle","price":1.05,"cost":0.37,"hist":[9,12,5,4,11,12,7,11,10,6,3,1,null,7,4,6,2,4,2,6,5,10,10,5,3,5,1,1,8,5,null,3,3,4,6,6,5,6,4,2,4,7],"fc":[[2.9,5.0,8.0],[2.9,5.0,9.0],[2.0,5.0,9.0],[2.0,5.0,9.0],[2.0,5.0,9.0],[2.0,5.0,8.1],[2.0,5.0,10.0]],"ma":4.9,"wd":[7.0,6.5,4.8,3.5,3.0,3.8,4.8],"bake":7},{"sku":"SKU014","name":"Moisson","price":3.3,"cost":1.16,"hist":[5,10,9,10,7,5,8,4,10,6,6,3,null,6,7,8,3,8,6,2,2,6,6,6,5,3,5,1,6,5,null,6,3,5,4,6,6,6,6,4,6,5],"fc":[[3.0,5.0,8.0],[2.0,5.0,7.1],[2.9,6.0,8.0],[2.9,5.0,8.1],[2.0,5.0,8.0],[2.0,5.0,7.0],[1.0,5.0,7.2]],"ma":5.6,"wd":[6.2,6.2,5.2,6.2,4.0,4.5,3.0],"bake":7},{"sku":"SKU015","name":"Banettine","price":1.05,"cost":0.37,"hist":[7,10,6,2,6,2,7,7,6,6,6,5,null,6,5,6,7,3,3,3,6,6,6,4,3,5,1,4,5,6,null,5,5,5,6,5,6,6,4,6,6,5],"fc":[[2.0,5.0,6.0],[3.0,5.0,6.0],[2.0,5.0,6.0],[2.0,5.0,6.0],[2.9,5.0,6.0],[2.0,5.5,7.0],[3.0,5.0,6.0]],"ma":5.4,"wd":[5.2,6.0,5.8,3.8,4.8,3.8,5.2],"bake":6},{"sku":"SKU016","name":"Boule 200G","price":1.8,"cost":0.63,"hist":[12,12,9,9,10,8,7,9,12,8,8,6,null,5,8,7,7,8,6,5,6,8,9,4,6,7,5,3,2,8,null,8,1,6,6,6,8,6,8,6,7,8],"fc":[[3.0,8.0,10.0],[2.0,6.0,10.0],[2.9,6.0,9.1],[2.0,5.0,9.0],[2.0,5.0,9.0],[2.0,5.0,8.1],[2.0,5.5,9.0]],"ma":7.0,"wd":[6.0,8.0,6.2,7.5,5.0,5.8,5.8],"bake":9},{"sku":"SKU017","name":"Pain Banette","price":2.4,"cost":0.84,"hist":[7,9,7,5,4,4,7,8,8,5,6,5,null,6,6,4,6,5,4,4,6,5,6,5,5,5,5,3,6,6,null,3,4,3,5,5,5,3,5,6,5,3],"fc":[[2.0,4.0,6.0],[3.0,4.0,6.0],[3.0,4.5,6.0],[3.0,4.0,6.1],[2.1,4.0,6.0],[2.0,4.0,6.0],[2.0,4.0,6.0]],"ma":4.6,"wd":[5.5,5.2,4.8,4.5,4.8,4.2,4.2],"bake":5},{"sku":"SKU018","name":"Pain Aux Raisins","price":2.4,"cost":0.84,"hist":[12,5,10,3,7,7,6,3,8,5,3,0,null,5,4,6,5,3,4,3,4,5,7,4,3,3,3,2,3,7,null,1,4,4,3,6,6,0,4,3,4,3],"fc":[[1.0,3.0,6.0],[1.0,4.0,6.0],[1.0,3.0,6.0],[1.0,3.0,6.0],[1.0,3.0,5.0],[1.0,3.0,6.0],[1.0,3.0,6.0]],"ma":3.7,"wd":[4.5,6.5,3.5,2.8,3.5,3.5,3.0],"bake":5},{"sku":"SKU019","name":"Pain","price":1.95,"cost":0.68,"hist":[4,6,5,5,0,4,3,5,6,2,2,3,null,0,2,1,1,1,3,5,0,2,6,3,3,2,0,4,3,6,null,4,3,1,2,2,0,3,0,6,0,2],"fc":[[1.0,3.0,5.0],[1.0,3.0,5.0],[1.0,3.0,6.0],[1.0,3.0,6.0],[1.0,3.0,5.1],[1.0,3.0,5.0],[1.0,3.0,6.0]],"ma":1.9,"wd":[2.2,3.2,2.2,2.0,3.5,1.5,2.0],"bake":4},{"sku":"SKU020","name":"Croissant Amandes","price":2.4,"cost":0.84,"hist":[9,9,7,5,3,6,8,7,4,7,9,2,null,5,5,6,8,3,2,4,6,0,5,8,3,0,7,4,6,6,null,5,5,5,7,7,3,3,4,2,1,0],"fc":[[1.0,3.5,6.0],[0.9,4.0,7.0],[1.0,4.0,8.0],[1.0,4.0,7.0],[0.1,4.0,9.0],[1.0,4.0,7.0],[1.0,3.0,8.0]],"ma":2.9,"wd":[4.5,5.0,6.5,3.8,2.2,4.2,4.2],"bake":5}],"wape":{"chronos":[24.79,26.31,26.8,27.75,29.34,29.74,29.86],"moving_average":[34.67,36.09,36.84,38.08,38.41,39.09,39.53],"same_weekday":[37.98,37.74,37.27,37.31,38.2,37.56,37.67]},"cov":[75.6,76.1,76.5,76.7,76.5,75.6,76.1],"pol":[{"name":"Chronos + newsvendor","waste":15118,"wasteU":21672,"lost":13202,"so":25.8,"net":133398,"inc":11385},{"name":"Moving average + newsvendor","waste":23512,"wasteU":34708,"lost":22907,"so":29.1,"net":113544,"inc":-8468},{"name":"Moving average (pitch baseline)","waste":16499,"wasteU":24253,"lost":21792,"so":36.2,"net":122013,"inc":0},{"name":"Same-weekday average","waste":18100,"wasteU":26494,"lost":23914,"so":37.9,"net":117415,"inc":-4597}],"monthly":[{"m":"2021-11","c":209,"nv":-550,"wd":-146},{"m":"2021-12","c":348,"nv":-402,"wd":-535},{"m":"2022-01","c":304,"nv":-489,"wd":87},{"m":"2022-02","c":589,"nv":-265,"wd":-237},{"m":"2022-03","c":876,"nv":-326,"wd":732},{"m":"2022-04","c":719,"nv":-185,"wd":-110},{"m":"2022-05","c":1810,"nv":-167,"wd":1049},{"m":"2022-06","c":1738,"nv":-62,"wd":1352},{"m":"2022-07","c":2536,"nv":-1416,"wd":-2358},{"m":"2022-08","c":1153,"nv":-1437,"wd":-2069},{"m":"2022-09","c":1105,"nv":-3170,"wd":-2362}],"persku":[{"n":"Traditional Baguette","v":7101},{"n":"Croissant","v":2551},{"n":"Pain Au Chocolat","v":1308},{"n":"Baguette","v":338},{"n":"Banette","v":323},{"n":"Special Bread","v":60},{"n":"Boule 400G","v":14},{"n":"Campagne","v":12},{"n":"Tartelette","v":8},{"n":"Boule 200G","v":5},{"n":"Pain","v":2},{"n":"Cereal Baguette","v":-15},{"n":"Cookie","v":-21},{"n":"Banettine","v":-26},{"n":"Ficelle","v":-31},{"n":"Moisson","v":-34},{"n":"Croissant Amandes","v":-39},{"n":"Pain Banette","v":-48},{"n":"Pain Aux Raisins","v":-49},{"n":"Complet","v":-69}],"pvm":[["Success rate (%)","75.0","49.4"],["Average gain per success (CAD)","3.00","7.65"],["Average loss per failure (CAD)","6.00","2.50"],["Break-even success rate (%)","67.8","25.8"],["Net value per decision (CAD)","0.65","1.90 (90% CI 1.53 to 2.26)"],["Annual net value at 6,000 decisions (CAD)","3,900","11,385"],["Payback on CAD 9,600 budget (years)","2.46","0.84"]],"sens":[{"c":0.25,"v":2.25,"a":13495},{"c":0.35,"v":1.9,"a":11385},{"c":0.5,"v":1.91,"a":11453}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (x, d = 0) => Number(x).toLocaleString('en-CA', {minimumFractionDigits: d, maximumFractionDigits: d});
+const DAY = 864e5;
+const toD = s => new Date(s + 'T00:00:00Z');
+const iso = d => d.toISOString().slice(0, 10);
+const addDays = (s, n) => iso(new Date(toD(s).getTime() + n * DAY));
+const dname = (s, o = {weekday: 'long', day: 'numeric', month: 'long'}) => toD(s).toLocaleDateString('en-CA', {...o, timeZone: 'UTC'});
+const quant = (arr, q) => { const a = arr.filter(v => v != null && isFinite(v)).sort((x, y) => x - y); if (!a.length) return 0; const i = Math.min(a.length - 1, Math.ceil(q * a.length) - 1); return a[Math.max(0, i)]; };
+const nice = n => { n = String(n).trim(); return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase(); };
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+
+/* ---------- visual helpers ---------- */
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const ICON = {
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/>', play: '<path d="M7 5v14l11-7z"/>', pause: '<path d="M8 5v14M16 5v14"/>'
+};
+const ic = (n, s = 18) => '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[n] + '</svg>';
+const compact = v => v >= 1000 ? fmt(v / 1000, v % 1000 ? 1 : 0) + 'k' : fmt(v);
+const ticket = v => '<span class="ticket">' + v + '</span>';
+function smooth(p, floor) {
+  if (!p.length) return ''; let d = 'M' + p[0][0].toFixed(1) + ',' + p[0][1].toFixed(1);
+  const cl = v => floor == null ? v : Math.min(floor, v);
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c, t = .17;
+    d += 'C' + (b[0] + (c[0] - a[0]) * t).toFixed(1) + ',' + cl(b[1] + (c[1] - a[1]) * t).toFixed(1) + ' ' + (c[0] - (e[0] - b[0]) * t).toFixed(1) + ',' + cl(c[1] - (e[1] - b[1]) * t).toFixed(1) + ' ' + c[0].toFixed(1) + ',' + c[1].toFixed(1);
+  }
+  return d;
+}
+const lastNum = {};
+function countUps(root) {
+  root.querySelectorAll('.num').forEach(el => {
+    const to = +el.dataset.to, dec = +el.dataset.dec || 0, k = el.dataset.key, has = k in lastNum, from = has ? lastNum[k] : to; lastNum[k] = to;
+    if (RM.matches || from === to) { el.textContent = fmt(to, dec); return; }
+    const t0 = performance.now(), dur = 300;
+    const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(from + (to - from) * e, dec); if (p < 1) requestAnimationFrame(step); };
+    el.textContent = fmt(from, dec); requestAnimationFrame(step);
+  });
+}
+const numS = (key, v, dec = 0) => '<span class="num" data-key="' + key + '" data-to="' + v + '" data-dec="' + dec + '">' + fmt(v, dec) + '</span>';
+function statCells(el, cards) {
+  el.innerHTML = cards.map(c => '<div class="stat"><div class="k">' + c.k + '</div><div class="big' + (c.txt ? ' txt' : '') + '">' + c.v + '</div><div class="d ' + (c.cls || '') + '">' + c.d + '</div></div>').join('');
+  countUps(el);
+}
+const anim = {plan: true, multi: true, wape: true}, drawn = {};
+
+let S = null, sel = 0, D = null;
+const DKEY = 'ff-data-v1', SKEY = 'ff-settings-v1', SETTINGS = ['costPct', 'fx', 'nSku', 'cov'];
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+function loadDemo() {
+  S = { mode: 'demo', engine: 'Chronos-T5-Small', source: 'French bakery sample (Kaggle), sales to ' + dname(DEMO.lastDate, {day: 'numeric', month: 'short', year: 'numeric'}), lastDate: DEMO.lastDate, histStart: DEMO.histStart,
+    skus: DEMO.skus.map(k => ({...k, name: nice(k.name)})) };
+  restoreApprovals(); render();
+}
+function localToday() { const d = new Date(); return iso(new Date(d.getTime() - d.getTimezoneOffset() * 6e4)); }
+const daysBetween = (a, b) => Math.round((toD(b) - toD(a)) / DAY);
+function key() { return 'ff-approvals-' + S.mode + '-' + S.lastDate; }
+function restoreApprovals() {
+  const saved = store.get(key()) || {};
+  S.skus.forEach(k => { const s = saved[k.sku]; k.approved = s ? s.q : k.bake; k.status = s ? s.st : 'Pending'; });
+}
+function saveApprovals() { const o = {}; S.skus.forEach(k => o[k.sku] = {q: k.approved, st: k.status}); store.set(key(), o); }
+
+function render() {
+  $('src').innerHTML = 'Data: <b>' + esc(S.source) + '</b> · Forecast engine: <b>' + esc(S.engine) + '</b>';
+  $('engineWarn').hidden = S.mode === 'demo';
+  const tom = addDays(S.lastDate, 1), today = localToday();
+  const total = S.skus.reduce((s, k) => s + k.bake, 0), maTot = S.skus.reduce((s, k) => s + Math.ceil(k.ma), 0);
+  const rel = tom === today ? 'Today, ' : tom === addDays(today, 1) ? 'Tomorrow, ' : '';
+  const dopt = tom.slice(0, 4) === today.slice(0, 4) ? {weekday: 'long', day: 'numeric', month: 'long'} : {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'};
+  $('planTitle').innerHTML = esc(rel + dname(tom, dopt)) + ': bake ' + ticket(fmt(total)) + ' items across ' + S.skus.length + ' products';
+  renderFresh();
+  $('planLede').textContent = 'Recommended quantities from ' + S.engine + ', based on sales up to ' + dname(S.lastDate, {day: 'numeric', month: 'long', year: 'numeric'}) + '. Each line needs a manager’s approval before it is baked.';
+  $('skuSel').innerHTML = S.skus.map((k, i) => '<option value="' + i + '">' + esc(k.name) + '</option>').join('');
+  $('skuSel').value = sel = Math.min(sel, S.skus.length - 1);
+  renderFigs(total, maTot); renderSheet(); renderQuick();
+  $('sEngine').textContent = S.engine;
+  $('sThrough').textContent = dname(S.lastDate, {day: 'numeric', month: 'short', year: 'numeric'});
+  $('sFor').textContent = dname(tom, {weekday: 'short', day: 'numeric', month: 'short'});
+  $('rangeChip').innerHTML = ic('cal', 16) + dname(S.histStart, {day: 'numeric', month: 'short'}) + ' – ' + dname(addDays(S.lastDate, 7), {day: 'numeric', month: 'short', year: 'numeric'});
+  renderMix(); renderDrivers(); renderModel();
+  anim.plan = anim.multi = true; drawPlan(); drawMulti();
+}
+function renderFresh() {
+  const lag = daysBetween(S.lastDate, localToday()), parts = [];
+  if (S.mode === 'demo') parts.push('<span class="chip">Demo data</span>');
+  else if (lag <= 1) parts.push('<span class="chip a">Up to date</span>');
+  else parts.push('<span class="chip w">Sales data is ' + fmt(lag) + ' days old</span>');
+  parts.push('Sales through <b>' + dname(S.lastDate, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) + '</b>');
+  if (S.mode === 'upload') {
+    parts.push(fmt(D.days.length) + ' trading days from ' + D.files.length + (D.files.length === 1 ? ' file' : ' files'));
+    parts.push('Last upload: ' + esc(S.fileName) + ', ' + new Date(S.at).toLocaleString('en-CA', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}));
+    if (S.added) parts.push('<b>+' + fmt(S.added) + ' new trading ' + (S.added === 1 ? 'day' : 'days') + '</b>');
+  } else parts.push('<a href="#upload">Upload your sales</a> to plan from your own data');
+  $('fresh').innerHTML = parts.map(x => '<span>' + x + '</span>').join('');
+}
+function flash(el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+function renderFigs(total, maTot) {
+  const appr = S.skus.filter(k => k.status !== 'Pending').length;
+  const wide = S.skus.map(k => ({n: k.name, r: rel(k)})).sort((a, b) => b.r - a.r)[0];
+  const diff = total - maTot, n = S.skus.length, cp = +$('costPct').value || 35;
+  statCells($('planFigs'), [
+    {k: 'Recommended bake, all products', v: numS('tot', total), d: (diff >= 0 ? '+' : '−') + fmt(Math.abs(diff)) + ' vs 7-day average', cls: diff >= 0 ? 'up' : 'dn'},
+    {k: 'Lines approved', v: numS('appr', appr) + '<small> of ' + n + '</small>', d: appr === n ? 'Ready for the oven' : (n - appr) + ' waiting for sign-off', cls: appr === n ? 'up' : ''},
+    {k: 'Least certain product', v: esc(wide.n), txt: true, d: 'Range is ' + Math.round(100 * wide.r) + '% of the likely value', cls: 'dn'},
+    S.mode === 'demo' ? {k: 'Backtest value per product-day', v: 'CAD ' + numS('val', 1.9, 2), d: '≈ CAD ' + fmt(1.9 * n) + ' a day for ' + n + ' products'}
+      : {k: 'Cost-aware target', v: 'P' + numS('pct', Math.round(100 - cp)), d: 'Bake percentile at ' + cp + '% cost'}
+  ]);
+}
+function rel(k) { const [lo, mid, hi] = k.fc[0]; return (hi - lo) / Math.max(1, mid); }
+function renderSheet() {
+  $('sheet').querySelector('tbody').innerHTML = S.skus.map((k, i) => {
+    const [lo, mid, hi] = k.fc[0], flag = rel(k) > 1.2 ? '<span class="flag">Check</span>' : '';
+    const st = k.status === 'Approved' ? '<span class="st">Approved</span>' : k.status === 'Edited' ? '<span class="st e">Approved, edited</span>' : '<button class="sm" data-ap="' + i + '">Approve</button>';
+    const mx = Math.max(hi, k.bake, k.approved || 0, 1) * 1.1, pc = v => (100 * v / mx).toFixed(1) + '%';
+    const rb = '<span class="rb" title="Range ' + fmt(lo) + '–' + fmt(hi) + ', likely ' + fmt(mid) + ', bake ' + fmt(k.approved) + '"><b style="left:' + pc(lo) + ';width:' + pc(hi - lo) + '"></b><i style="left:' + pc(mid) + '"></i><u style="left:' + pc(k.approved) + '"></u></span>';
+    return '<tr data-i="' + i + '"' + (i === sel ? ' class="sel"' : '') + '><td>' + esc(k.name) + flag + '</td><td data-l="Low (P10)">' + fmt(lo) + '</td><td data-l="Likely (P50)">' + fmt(mid) + '</td><td data-l="High (P90)">' + fmt(hi) + '</td><td class="rng" data-l="Range">' + rb + '</td><td data-l="7-day avg">' + fmt(k.ma) + '</td><td data-l="Recommended">' + ticket(fmt(k.bake)) + '</td><td data-l="Approved qty"><input type="number" min="0" step="1" id="q' + i + '" aria-label="Approved quantity for ' + esc(k.name) + '" value="' + k.approved + '"></td><td data-l="Status">' + st + '</td></tr>';
+  }).join('');
+  const appr = S.skus.filter(k => k.status !== 'Pending').length;
+  $('progTxt').textContent = appr + ' of ' + S.skus.length + ' lines approved';
+  requestAnimationFrame(() => { $('progBar').style.transform = 'scaleX(' + (appr / S.skus.length) + ')'; });
+  renderInsights();
+}
+function setSel(i) { sel = i; $('skuSel').value = i; anim.plan = true; renderSheet(); drawPlan(); markSel(); }
+function markSel() {
+  document.querySelectorAll('#mix li[data-i]').forEach(li => li.classList.toggle('on', +li.dataset.i === sel));
+  document.querySelectorAll('#multiSvg [data-sel]').forEach(t => { const on = +t.dataset.sel === sel; t.style.fill = on ? 'var(--ink)' : ''; t.style.fontWeight = on ? '600' : ''; });
+}
+function renderMix() {
+  const all = S.skus.map((k, i) => ({n: k.name, v: k.bake, i})).sort((a, b) => b.v - a.v), tot = all.reduce((s, r) => s + r.v, 0) || 1, top = all.slice(0, 8), rest = all.slice(8), mx = Math.max(1, top[0] ? top[0].v : 1);
+  $('mixTot').textContent = fmt(tot) + ' items';
+  $('mix').innerHTML = top.map(r => '<li data-i="' + r.i + '" tabindex="0" title="' + esc(r.n) + ': ' + fmt(r.v) + ' (' + Math.round(100 * r.v / tot) + '% of tomorrow’s bake)"><span>' + esc(r.n) + '</span><span class="bar"><b style="width:' + (100 * r.v / mx).toFixed(1) + '%"></b></span><span>' + fmt(r.v) + '</span></li>').join('') +
+    (rest.length ? '<li class="rest"><span style="color:var(--ink2)">Other ' + rest.length + ' products</span><span></span><span>' + fmt(rest.reduce((s, r) => s + r.v, 0)) + '</span></li>' : '');
+  const pick = e => { const li = e.target.closest('li[data-i]'); if (li) { stopTour(); setSel(+li.dataset.i); } };
+  $('mix').onclick = pick; $('mix').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } };
+  markSel();
+}
+function renderDrivers() {
+  const week = [0, 1, 2, 3, 4, 5, 6].map(h => S.skus.reduce((s, k) => s + k.fc[h][1], 0)), maT = S.skus.reduce((s, k) => s + k.ma, 0) || 1, tom = addDays(S.lastDate, 1);
+  const wdP = Math.round(100 * (week[0] / maT - 1));
+  const mv = S.skus.filter(k => k.ma >= 5).map(k => ({k, c: k.fc[0][1] / k.ma - 1})).sort((a, b) => Math.abs(b.c) - Math.abs(a.c))[0];
+  const pk = week.indexOf(Math.max(...week)), pkP = Math.round(100 * (week[pk] / maT - 1)), sg = v => (v >= 0 ? '+' : '−') + Math.abs(v) + '%';
+  const items = [
+    {t: dname(tom, {weekday: 'long'}) + ' demand, all products', v: sg(wdP), good: wdP >= 0, p: 'About ' + fmt(week[0]) + ' items likely, against a ' + fmt(maT) + '-item daily average last week'},
+    mv && {t: mv.k.name + (mv.c >= 0 ? ' rising' : ' easing'), v: sg(Math.round(100 * mv.c)), good: mv.c >= 0, p: 'Likely ' + fmt(mv.k.fc[0][1]) + ' tomorrow vs ' + fmt(mv.k.ma) + ' a day last week'},
+    {t: 'Busiest day ahead: ' + dname(addDays(S.lastDate, pk + 1), {weekday: 'short', day: 'numeric', month: 'short'}), v: sg(pkP), good: pkP >= 0, p: 'About ' + fmt(week[pk]) + ' items likely across ' + S.skus.length + ' products'}
+  ].filter(Boolean);
+  $('drivers').innerHTML = items.map(x => '<div class="row"><b>' + esc(x.t) + '</b><span class="fig-v ' + (x.good ? 'up' : 'dn') + '">' + x.v + ' <span style="color:var(--mut);font-weight:400">vs avg</span></span><p>' + x.p + '</p></div>').join('');
+}
+function renderInsights() {
+  const L = [], pend = S.skus.filter(k => k.status === 'Pending'), ed = S.skus.filter(k => k.status === 'Edited');
+  if (S.mode === 'upload') { const lag = daysBetween(S.lastDate, localToday()); if (lag > 1) L.push({lv: 'h', t: 'Upload the latest sales', p: 'Sales data is ' + fmt(lag) + ' days old, so the plan is for a past date'}); }
+  const up = S.skus.filter(k => k.ma >= 5).map(k => ({k, d: k.bake - Math.ceil(k.ma)})).sort((a, b) => b.d - a.d)[0];
+  if (up && up.d > 0) L.push({lv: 'h', t: 'Bake more ' + up.k.name, p: 'Recommended ' + fmt(up.k.bake) + ', ' + fmt(up.d) + ' above the 7-day average of ' + fmt(up.k.ma)});
+  if (pend.length) L.push({lv: pend.length > S.skus.length / 2 ? 'h' : 'm', t: pend.length + ' line' + (pend.length === 1 ? '' : 's') + ' waiting for approval', p: 'Nothing goes to the oven until it is signed off. Largest pending: ' + pend.slice().sort((a, b) => b.bake - a.bake).slice(0, 2).map(k => k.name).join(', ')});
+  const chk = S.skus.filter(k => rel(k) > 1.2);
+  if (chk.length) L.push({lv: 'm', t: 'Check ' + chk.length + ' uncertain product' + (chk.length === 1 ? '' : 's'), p: chk.slice(0, 3).map(k => k.name).join(', ') + (chk.length > 3 ? ' and more' : '') + ': the likely range is wider than 120% of the likely value'});
+  if (ed.length) L.push({lv: 'l', t: ed.length + ' line' + (ed.length === 1 ? '' : 's') + ' approved with edits', p: 'Your quantities differ from the recommendation for ' + ed.slice(0, 3).map(k => k.name).join(', ')});
+  if (!pend.length) L.push({lv: 'l', t: 'Plan fully approved', p: 'All ' + S.skus.length + ' lines are signed off and ready to copy'});
+  const lbl = {h: 'High', m: 'Medium', l: 'Low'};
+  $('insights').innerHTML = L.slice(0, 4).map(x => '<div class="row ins"><span class="sdot ' + x.lv + '" aria-hidden="true"></span><b>' + esc(x.t) + '</b><span class="lv">' + lbl[x.lv] + ' impact</span><p>' + esc(x.p) + '</p></div>').join('');
+}
+function renderModel() {
+  let bars, rows;
+  if (S.mode === 'demo') { const w = DEMO.wape;
+    bars = [['Chronos', w.chronos[0], true], ['7-day average', w.moving_average[0]], ['Same-weekday average', w.same_weekday[0]]];
+    rows = [['P10–P90 range held actual sales', Math.min(...DEMO.cov).toFixed(0) + '–' + Math.max(...DEMO.cov).toFixed(0) + '% (target 80%)'], ['Value per decision', 'CAD 1.90 (90% CI 1.53 to 2.26)']]; }
+  else { const q = (S.quick || []).filter(r => isFinite(r[1]) && isFinite(r[2]));
+    bars = [['Preview engine', mean(q.map(r => r[1])), true], ['7-day average', mean(q.map(r => r[2]))]];
+    rows = [['Products scored', q.length], ['Window', 'Last 28 trading days']]; }
+  const mx = Math.max(40, ...bars.map(b => b[1]));
+  $('model').innerHTML = '<p class="meta" style="margin-bottom:8px">Day-ahead forecast error (WAPE), lower is better</p>' +
+    bars.map(b => '<div class="cmp' + (b[2] ? ' lead' : '') + '"><span>' + b[0] + '</span><span class="bar"><b style="width:' + (100 * b[1] / mx).toFixed(1) + '%"></b></span><span>' + b[1].toFixed(1) + '%</span></div>').join('') +
+    rows.map(r => '<div class="mrow"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>').join('');
+}
+function axisTicks(max) { const step = Math.pow(10, Math.floor(Math.log10(max || 1))); const m = max / step; const s = (m > 5 ? 2 : m > 2 ? 1 : 0.5) * step; const t = []; for (let v = 0; v <= max + 1e-9; v += s) t.push(v); return t; }
+function sizeSame(s) { const k = s.clientWidth + 'x' + s.clientHeight; if (drawn[s.id] === k) return true; drawn[s.id] = k; return false; }
+let PG = null;
+function drawPlan() {
+  const s = $('planSvg'), W = s.clientWidth, H = s.clientHeight; if (!W || !S) return;
+  drawn.planSvg = W + 'x' + H; const A = anim.plan && !RM.matches; anim.plan = false; $('planTip').hidden = true;
+  const k = S.skus[sel], off = W < 520 ? Math.max(0, k.hist.length - 21) : 0, hist = k.hist.slice(off), hs = addDays(S.histStart, off), n = hist.length, N = n + 7, L = 48, R = 20, T = 28, B = 40;
+  const ymax = Math.max(1, ...hist.filter(v => v != null), ...k.fc.map(f => f[2]), k.ma, k.bake) * 1.1, ticks = axisTicks(ymax), top = ticks[ticks.length - 1];
+  const x = i => L + i * (W - L - R) / (N - 1), y = v => T + (H - T - B) * (1 - v / top), y0 = y(0);
+  let g = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="var(--line)"/><text x="' + (L - 12) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + compact(t) + '</text>').join('');
+  const fx0 = x(n - .5);
+  g += '<rect x="' + fx0 + '" y="' + T + '" width="' + (W - R - fx0) + '" height="' + (y0 - T) + '" fill="var(--s2)" opacity=".6"/>';
+  g += '<g' + (A ? ' class="fin"' : '') + '>';
+  const pts = []; hist.forEach((v, i) => { if (v != null) pts.push([x(i), y(v)]); });
+  const line = smooth(pts, y0), last = pts[pts.length - 1];
+  g += '<path d="' + line + 'L' + last[0] + ',' + y0 + 'L' + pts[0][0] + ',' + y0 + 'Z" fill="var(--ink2)" fill-opacity=".05"/>';
+  g += '<path d="' + line + '" fill="none" stroke="var(--ink2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  const lastI = hist.length - 1 - [...hist].reverse().findIndex(v => v != null), lv = hist[lastI];
+  const upP = [[x(lastI), y(lv)]].concat(k.fc.map((f, h) => [x(n + h), y(f[2])])), dnP = [[x(lastI), y(lv)]].concat(k.fc.map((f, h) => [x(n + h), y(f[0])]));
+  g += '<path d="' + smooth(upP, y0) + smooth(dnP.slice().reverse(), y0).replace(/^M/, 'L') + 'Z" fill="var(--acc)" fill-opacity=".2"/>';
+  const midP = [[x(lastI), y(lv)]].concat(k.fc.map((f, h) => [x(n + h), y(f[1])]));
+  g += '<path d="' + smooth(midP, y0) + '" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="6 4" stroke-linecap="round"/>';
+  g += '<line x1="' + x(Math.max(0, n - 7)) + '" x2="' + (W - R) + '" y1="' + y(k.ma) + '" y2="' + y(k.ma) + '" stroke="var(--mut)" stroke-width="1" stroke-dasharray="4 4"/>';
+  const bx = x(n), by = y(k.bake), lbl = 'Bake ' + fmt(k.bake), tw = lbl.length * 7.3 + 12, left = bx > W - 140, tx = left ? bx - 12 - tw : bx + 12;
+  g += '<line x1="' + bx + '" x2="' + bx + '" y1="' + T + '" y2="' + y0 + '" stroke="var(--acc)" stroke-width="1" stroke-dasharray="2 3"/>';
+  g += '<circle cx="' + bx + '" cy="' + by + '" r="5" fill="var(--acc)" stroke="var(--s1)" stroke-width="2"/>';
+  g += '<rect x="' + tx + '" y="' + (by - 26) + '" width="' + tw + '" height="20" rx="4" fill="var(--accS)" stroke="var(--acc)" stroke-opacity=".4"/><text class="nost" x="' + (tx + tw / 2) + '" y="' + (by - 12) + '" text-anchor="middle" style="fill:var(--accT);font-weight:500">' + lbl + '</text>';
+  g += '</g>';
+  for (let i = 0; i < N; i += 7) { if (Math.abs(x(i) - bx) < 48) continue; const d = i < n ? addDays(hs, i) : addDays(S.lastDate, i - n + 1); g += '<text x="' + x(i) + '" y="' + (H - B + 20) + '" text-anchor="middle">' + dname(d, {day: 'numeric', month: 'short'}) + '</text>'; }
+  g += '<text x="' + bx + '" y="' + (H - B + 20) + '" text-anchor="middle" style="fill:var(--accT)">Bake day</text>';
+  g += '<text x="' + (W - R) + '" y="' + (T - 12) + '" text-anchor="end">7-day forecast</text>';
+  g += '<line id="xh" x1="0" x2="0" y1="' + T + '" y2="' + y0 + '" stroke="var(--line2)" stroke-width="1" visibility="hidden"/><circle id="xd" r="4" fill="var(--ink)" stroke="var(--s1)" stroke-width="2" visibility="hidden"/>';
+  g += '<rect id="hov" x="' + L + '" y="' + T + '" width="' + (W - L - R) + '" height="' + (y0 - T) + '" fill="transparent"/>';
+  s.innerHTML = g;
+  PG = {x, y, n, N, L, R, W, hist, k, hs};
+}
+function planHover(e) {
+  if (!PG) return; const r = $('planSvg').getBoundingClientRect(), mx = e.clientX - r.left, {x, y, n, N, L, R, W, hist, k, hs} = PG;
+  if (mx < L - 8 || mx > W - R + 8) return planOut();
+  const i = Math.max(0, Math.min(N - 1, Math.round((mx - L) / (W - L - R) * (N - 1)))), tip = $('planTip'), xh = $('xh'), xd = $('xd');
+  let v, html;
+  if (i < n) { v = hist[i]; html = '<b>' + dname(addDays(hs, i), {weekday: 'short', day: 'numeric', month: 'short'}) + '</b><span class="mono">' + (v == null ? 'Closed' : fmt(v) + ' sold') + '</span>'; }
+  else { const h = i - n, f = k.fc[h]; v = f[1]; html = '<b>' + dname(addDays(S.lastDate, h + 1), {weekday: 'short', day: 'numeric', month: 'short'}) + ', forecast</b><span class="mono">Likely ' + fmt(f[1]) + ' (' + fmt(f[0]) + '–' + fmt(f[2]) + ')</span>' + (h === 0 ? '<br>' + ticket('Bake ' + fmt(k.bake)) : ''); }
+  const cy = y(v == null ? 0 : v);
+  xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
+  xd.setAttribute('cx', x(i)); xd.setAttribute('cy', cy); xd.setAttribute('visibility', v == null ? 'hidden' : 'visible');
+  tip.innerHTML = html; tip.hidden = false; tip.style.left = Math.max(72, Math.min(W - 72, x(i))) + 'px'; tip.style.top = Math.max(64, cy) + 'px';
+}
+function planOut() { $('planTip').hidden = true; ['xh', 'xd'].forEach(id => { const el = $(id); if (el) el.setAttribute('visibility', 'hidden'); }); }
+$('planSvg').addEventListener('pointermove', planHover);
+$('planSvg').addEventListener('pointerleave', planOut);
+const ro1 = new ResizeObserver(() => { if (!sizeSame($('planSvg'))) drawPlan(); }); ro1.observe($('planSvg'));
+
+function drawMulti() {
+  const s = $('multiSvg'), W = s.clientWidth, H = s.clientHeight; if (!W || !S) return;
+  drawn.multiSvg = W + 'x' + H; const A = anim.multi && !RM.matches; anim.multi = false;
+  const items = S.skus.map((k, i) => ({k, i})).sort((a, b) => b.k.bake - a.k.bake).slice(0, 5);
+  const L = W < 520 ? 104 : 152, R = 20, T = 4, B = 36, rowH = (H - T - B) / items.length;
+  const off = W < 520 ? Math.max(0, S.skus[0].hist.length - 21) : 0, n = S.skus[0].hist.length - off, N = n + 7, hs = addDays(S.histStart, off);
+  const x = i => L + i * (W - L - R) / (N - 1), bx = x(n);
+  let g = '<rect x="' + x(n - .5) + '" y="' + T + '" width="' + (W - R - x(n - .5)) + '" height="' + (H - T - B) + '" fill="var(--s2)" opacity=".6"/><g' + (A ? ' class="fin"' : '') + '>';
+  items.forEach(({k, i}, r) => {
+    const hist = k.hist.slice(off), mx = Math.max(1, ...hist.filter(v => v != null), ...k.fc.map(f => f[2])), base = T + (r + 1) * rowH - 4, yy = v => base - (v / mx) * (rowH - 12);
+    const pts = []; hist.forEach((v, j) => { if (v != null) pts.push([x(j), yy(v)]); });
+    const lastI = hist.length - 1 - [...hist].reverse().findIndex(v => v != null), lp = [x(lastI), yy(hist[lastI])];
+    const up = [lp].concat(k.fc.map((f, h) => [x(n + h), yy(f[2])])), dn = [lp].concat(k.fc.map((f, h) => [x(n + h), yy(f[0])])).reverse(), mid = [lp].concat(k.fc.map((f, h) => [x(n + h), yy(f[1])]));
+    g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + base + '" y2="' + base + '" stroke="var(--line)"/>';
+    g += '<text class="lbl nost" data-sel="' + i + '" x="' + (L - 16) + '" y="' + (base - rowH / 2 + 8) + '" text-anchor="end" style="cursor:pointer">' + esc(k.name.length > 18 && W < 520 ? k.name.slice(0, 11) + '…' : k.name) + '</text>';
+    g += '<path d="' + smooth(up, base) + smooth(dn, base).replace(/^M/, 'L') + 'Z" fill="var(--acc)" fill-opacity=".14"/>';
+    g += '<path d="' + smooth(pts, base) + '" fill="none" stroke="var(--ink2)" stroke-width="1.5" stroke-linejoin="round"><title>' + esc(k.name) + ': last ' + n + ' days</title></path>';
+    g += '<path d="' + smooth(mid, base) + '" fill="none" stroke="var(--acc)" stroke-width="1.5" stroke-dasharray="4 3"><title>' + esc(k.name) + ': likely ' + fmt(k.fc[0][1]) + ' tomorrow, bake ' + fmt(k.bake) + '</title></path>';
+  });
+  g += '</g><line x1="' + bx + '" x2="' + bx + '" y1="' + T + '" y2="' + (H - B) + '" stroke="var(--acc)" stroke-width="1" stroke-dasharray="2 3"/>';
+  for (let i = 0; i < N; i += 7) { if (Math.abs(x(i) - bx) < 48) continue; const d = i < n ? addDays(hs, i) : addDays(S.lastDate, i - n + 1); g += '<text x="' + x(i) + '" y="' + (H - B + 20) + '" text-anchor="middle">' + dname(d, {day: 'numeric', month: 'short'}) + '</text>'; }
+  g += '<text x="' + bx + '" y="' + (H - B + 20) + '" text-anchor="middle" style="fill:var(--accT)">Bake day</text>';
+  s.innerHTML = g; markSel();
+}
+$('multiSvg').addEventListener('click', e => { const t = e.target.closest('[data-sel]'); if (t) { stopTour(); setSel(+t.dataset.sel); $('planSvg').closest('.card').scrollIntoView({behavior: RM.matches ? 'auto' : 'smooth', block: 'center'}); } });
+const ro3 = new ResizeObserver(() => { if (!sizeSame($('multiSvg'))) drawMulti(); }); ro3.observe($('multiSvg'));
+
+function drawWape() {
+  const s = $('wapeSvg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  drawn.wapeSvg = W + 'x' + H; const A = anim.wape && !RM.matches; anim.wape = false;
+  const L = 44, R = W < 520 ? 16 : 136, T = 16, B = 32, ser = [['same_weekday', 'var(--mut)', 1.5, 'Weekday avg', '4 3'], ['moving_average', 'var(--ink2)', 1.5, '7-day avg', ''], ['chronos', 'var(--acc)', 2.5, 'Chronos', '']], ly = {};
+  const ticks = [0, 10, 20, 30, 40], x = h => L + h * (W - L - R) / 6, y = v => T + (H - T - B) * (1 - v / 40);
+  let g = ticks.map(t => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="var(--line)"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end">' + t + '%</text>').join('');
+  for (let h = 0; h < 7; h++) g += '<text x="' + x(h) + '" y="' + (H - 8) + '" text-anchor="middle">' + (W < 520 && h % 2 ? '' : (h === 0 ? '1 day' : h + 1)) + '</text>';
+  ser.map(r => [r[0], y(DEMO.wape[r[0]][6]) + 4]).sort((a, b) => a[1] - b[1]).forEach(([k, v], i, a) => { ly[k] = i ? Math.max(v, ly[a[i - 1][0]] + 16) : v; });
+  g += '<g' + (A ? ' class="fin"' : '') + '>';
+  ser.forEach(([k, c, w, nm, da]) => { const v = DEMO.wape[k];
+    g += '<path d="M' + v.map((p, h) => x(h) + ',' + y(p)).join('L') + '" fill="none" stroke="' + c + '" stroke-width="' + w + '" stroke-linejoin="round"' + (da ? ' stroke-dasharray="' + da + '"' : '') + '/>';
+    v.forEach((p, h) => { g += '<circle cx="' + x(h) + '" cy="' + y(p) + '" r="' + (k === 'chronos' ? 3.5 : 2.5) + '" fill="' + (k === 'chronos' ? c : 'var(--s1)') + '" stroke="' + c + '" stroke-width="1.5"><title>' + nm + ', ' + (h + 1) + ' day' + (h ? 's' : '') + ' ahead: ' + p.toFixed(1) + '%</title></circle>'; });
+    if (W >= 520) g += '<text x="' + (x(6) + 12) + '" y="' + ly[k] + '" style="fill:' + (k === 'chronos' ? 'var(--accT)' : 'var(--ink2)') + '">' + nm + ' ' + v[6].toFixed(1) + '%</text>'; });
+  s.innerHTML = g + '</g>';
+}
+const ro2 = new ResizeObserver(() => { if (!sizeSame($('wapeSvg'))) drawWape(); }); ro2.observe($('wapeSvg'));
+
+function divRows(el, items, max) {
+  const one = items.every(r => r[1] >= 0), z = one ? 0 : 50, sc = one ? 100 : 50;
+  el.innerHTML = items.map(([n, v]) => { const w = Math.abs(v) / max * sc; return '<span>' + esc(n) + '</span><span class="t"><span class="z" style="left:' + z + '%"></span><b style="' + (v >= 0 ? 'left:' + z + '%;background:var(--acc)' : 'right:' + (100 - z) + '%;background:var(--bad)') + ';width:' + w + '%"></b></span><span class="v ' + (v >= 0 ? '' : 'dn') + '">' + (v >= 0 ? '+' : '−') + fmt(Math.abs(v)) + '</span>'; }).join('');
+}
+function renderPerf() {
+  const P = DEMO.pol, c = P[0], m = P[2], w = DEMO.wape;
+  statCells($('perfFigs'), [
+    {k: 'Value per decision', v: 'CAD ' + numS('p-val', 1.9, 2), d: '90% CI 1.53 to 2.26'},
+    {k: 'Day-ahead forecast error', v: numS('p-wape', w.chronos[0], 1) + '%', d: 'vs ' + w.moving_average[0].toFixed(1) + '% for the 7-day average', cls: 'up'},
+    {k: 'Days with a stockout', v: numS('p-so', c.so, 1) + '%', d: 'vs ' + m.so + '% for the moving average', cls: 'up'},
+    {k: 'Waste', v: 'CAD ' + numS('p-waste', c.waste), d: 'vs CAD ' + fmt(m.waste) + ' (−' + Math.round(100 * (1 - c.waste / m.waste)) + '%)', cls: 'up'},
+    {k: 'Payback on CAD 9,600', v: numS('p-pay', 0.84, 2) + ' yr', d: 'Pitch assumed 2.46 years'}
+  ]);
+  $('covTxt').textContent = Math.min(...DEMO.cov).toFixed(0) + '–' + Math.max(...DEMO.cov).toFixed(0) + '%';
+  const mnames = DEMO.monthly.map(r => [toD(r.m + '-01').toLocaleDateString('en-CA', {month: 'short', year: '2-digit', timeZone: 'UTC'}), r.c]);
+  divRows($('monthRows'), mnames, Math.max(...DEMO.monthly.map(r => Math.abs(r.c))));
+  divRows($('skuRows'), DEMO.persku.map(r => [nice(r.n), r.v]), Math.max(...DEMO.persku.map(r => Math.abs(r.v))));
+  $('polTbl').querySelector('tbody').innerHTML = P.map(p => '<tr><td>' + esc(p.name) + '</td><td>' + fmt(p.waste) + '</td><td>' + fmt(p.lost) + '</td><td>' + p.so + '%</td><td class="' + (p.inc < 0 ? 'dn' : p.inc > 0 ? 'up' : '') + '">' + (p.inc > 0 ? '+' : p.inc < 0 ? '−' : '') + fmt(Math.abs(p.inc)) + '</td></tr>').join('');
+  $('pvmTbl').querySelector('tbody').innerHTML = DEMO.pvm.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td style="white-space:normal">' + esc(r[2]) + '</td></tr>').join('');
+  $('sensTbl').querySelector('tbody').innerHTML = DEMO.sens.map(r => '<tr><td>' + Math.round(r.c * 100) + '%</td><td>CAD ' + r.v.toFixed(2) + '</td><td>CAD ' + fmt(r.a) + '</td></tr>').join('');
+}
+
+/* ---------- upload: parse, aggregate, preview engine ---------- */
+function parseCSV(t) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(f); f = ''; if (row.length > 1 || row[0] !== '') rows.push(row); row = []; }
+    else f += ch; }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+const num = s => { s = String(s ?? '').replace(/[€$£\s]/g, ''); if (/^-?\d+,\d+$/.test(s)) s = s.replace(',', '.'); return s === '' ? NaN : Number(s); };
+const EXCL = /^(COUPE|FORMULE|CAFE|BOISSON|TRAITEUR|DIVERS|SAND|PLATPREPARE|ARTICLE|\.$)/i;
+function aggregate(rows) {
+  const h = rows[0].map(c => c.trim().toLowerCase()), ix = n => h.findIndex(c => n.includes(c));
+  const iD = ix(['date']), iA = ix(['article', 'product', 'item', 'sku_name']), iQ = ix(['quantity', 'qty', 'units_sold', 'units']), iP = ix(['unit_price', 'selling_price', 'price']), iC = ix(['unit_cost', 'cost']);
+  if (iD < 0 || iA < 0 || iQ < 0 || iP < 0) throw new Error('Missing columns. Need date, a product column (article or product), a quantity column (Quantity or units_sold) and a price column (unit_price or selling_price). Found: ' + rows[0].join(', '));
+  const fmtName = h[iQ] === 'units_sold' ? 'Daily sales' : 'Point-of-sale transactions';
+  const days = new Set(), items = new Map(); let bad = 0, returns = 0, euro = false;
+  for (let r = 1; r < rows.length; r++) { const x = rows[r]; if (x.length < h.length) { bad++; continue; }
+    const d = (x[iD] || '').trim().slice(0, 10), a = (x[iA] || '').trim(), q = num(x[iQ]), p = num(x[iP]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !a || !isFinite(q)) { bad++; continue; }
+    if (x[iP].includes('€')) euro = true; if (q < 0) returns++;
+    days.add(d); let it = items.get(a); if (!it) items.set(a, it = {name: a, by: new Map(), prices: [], costs: []});
+    it.by.set(d, (it.by.get(d) || 0) + q); if (p > 0) it.prices.push(p); const c = iC >= 0 ? num(x[iC]) : NaN; if (c > 0) it.costs.push(c); }
+  if (!days.size) throw new Error('No valid rows found. Check that dates use the YYYY-MM-DD format.');
+  const sorted = [...days].sort(), first = sorted[0], last = sorted[sorted.length - 1];
+  const cal = []; for (let d = first; d <= last; d = addDays(d, 1)) cal.push(d);
+  return {fmtName, days, items: [...items.values()], cal, first, last, bad, returns, euro, rows: rows.length - 1};
+}
+function selectSkus(P, n, cov) {
+  const open = P.cal.map(d => P.days.has(d));
+  return P.items.filter(it => !EXCL.test(it.name) && it.prices.length).map(it => {
+    const s = P.cal.map((d, i) => open[i] ? Math.max(0, it.by.get(d) || 0) : null);
+    const sold = s.filter(v => v > 0).length, vol = s.reduce((a, v) => a + (v || 0), 0);
+    return {it, s, vol, cov: sold / P.days.size};
+  }).filter(o => o.cov >= cov).sort((a, b) => b.vol - a.vol).slice(0, n);
+}
+function engine(s, dates, t, cr) {
+  const idx = []; for (let i = 0; i < t; i++) if (s[i] != null) idx.push(i);
+  const recent = idx.slice(-56), base = mean(idx.slice(-7).map(i => s[i])), all = mean(recent.map(i => s[i])) || 1;
+  const fac = [0, 1, 2, 3, 4, 5, 6].map(w => { const v = recent.filter(i => toD(dates[i]).getUTCDay() === w).slice(-8).map(i => s[i]); return v.length >= 2 ? mean(v) / all : 1; });
+  const ratios = recent.slice(7).map(i => { const prev = idx.filter(j => j < i).slice(-7).map(j => s[j]); const fit = mean(prev) * fac[toD(dates[i]).getUTCDay()]; return fit > 0 ? s[i] / fit : null; }).filter(v => v != null);
+  return h => { const day = addDays(dates[t - 1], h + 1), fc = base * fac[toD(day).getUTCDay()], wid = 1 + .08 * h, adj = q => fc * Math.max(0, 1 + (quant(ratios, q) - 1) * wid);
+    return {p10: adj(.1), p50: adj(.5), p90: adj(.9), bake: Math.ceil(adj(cr))}; };
+}
+function emptyData() { return {days: [], items: {}, files: [], euro: false}; }
+function mergeData(base, P, mode) {
+  const out = mode === 'replace' || !base ? emptyData() : JSON.parse(JSON.stringify(base)), newDays = [...P.days];
+  Object.values(out.items).forEach(it => { newDays.forEach(d => { delete it.by[d]; }); });
+  out.days = [...new Set(out.days.concat(newDays))].sort();
+  P.items.forEach(pi => {
+    const it = out.items[pi.name] || (out.items[pi.name] = {by: {}, prices: [], costs: []});
+    pi.by.forEach((q, d) => { it.by[d] = q; });
+    it.prices = it.prices.concat(pi.prices).slice(-60); it.costs = it.costs.concat(pi.costs).slice(-60);
+  });
+  out.files = out.files.concat([{name: P.file, first: P.first, last: P.last, rows: P.rows, fmt: P.fmtName, at: new Date().toISOString()}]).slice(-60);
+  out.euro = out.euro || P.euro;
+  return out;
+}
+function toP(d) {
+  const first = d.days[0], last = d.days[d.days.length - 1], cal = [];
+  for (let x = first; x <= last; x = addDays(x, 1)) cal.push(x);
+  return {days: new Set(d.days), cal, first, last, items: Object.entries(d.items).map(([name, it]) => ({name, by: new Map(Object.entries(it.by)), prices: it.prices, costs: it.costs}))};
+}
+function saveData() { try { localStorage.setItem(DKEY, JSON.stringify(D)); return true; } catch (e) { return false; } }
+function loadData() { try { const d = JSON.parse(localStorage.getItem(DKEY)); return d && Array.isArray(d.days) && d.days.length ? d : null; } catch (e) { return null; } }
+function readFile(file) {
+  $('upErr').hidden = true;
+  if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv') { showErr('Please choose a .csv file.'); return; }
+  const r = new FileReader();
+  r.onload = () => {
+    let P;
+    try { P = aggregate(parseCSV(String(r.result))); } catch (e) { showErr(e.message); return; }
+    P.file = file.name;
+    const first = !D, mode = !first && $('modeReplace').checked ? 'replace' : 'add', prevLast = first || mode === 'replace' ? null : D.days[D.days.length - 1];
+    if (first || mode === 'replace') { $('fx').value = P.euro ? '1.50' : P.fmtName === 'Daily sales' ? '1.00' : $('fx').value; saveSettings(); }
+    D = mergeData(D, P, mode);
+    const saved = saveData(), added = prevLast ? D.days.filter(d => d > prevLast).length : 0;
+    $('modeAdd').checked = true;
+    showReport(P, saved);
+    renderHistory();
+    if (toP(D).cal.length < 56) { showErr('Stored. The plan needs at least 8 weeks of sales history in total; the data on file covers ' + toP(D).cal.length + ' days. Add more history.'); return; }
+    buildPlan(added, true);
+  };
+  r.onerror = () => showErr('The file could not be read.'); r.readAsText(file);
+}
+function showErr(m) { $('upErr').textContent = m; $('upErr').hidden = false; }
+const shortD = d => dname(d, {day: 'numeric', month: 'short', year: 'numeric'});
+function showReport(P, saved) {
+  const all = toP(D), picks = selectSkus(all, +$('nSku').value || 20, (+$('cov').value || 0) / 100);
+  $('report').innerHTML = '<h2>' + esc(P.file) + '</h2><div class="figs" style="margin-top:6px">' + [['Format', esc(P.fmtName)], ['Rows read', fmt(P.rows)], ['This file', shortD(P.first) + ' – ' + shortD(P.last)], ['All data on file', shortD(all.first) + ' – ' + shortD(all.last)], ['Trading / closed days', fmt(all.days.size) + ' / ' + fmt(all.cal.length - all.days.size)], ['Products planned', picks.length + ' of ' + all.items.length]].map(x => '<div class="fig1"><div class="k">' + x[0] + '</div><div style="font-weight:600">' + x[1] + '</div></div>').join('') + '</div>' +
+    '<p class="note">' + (P.returns ? fmt(P.returns) + ' return rows netted out. ' : '') + (P.bad ? fmt(P.bad) + ' rows skipped (bad date or quantity). ' : '') + (P.euro ? 'Prices are in euros; converted with the rate in Settings. ' : '') + (saved ? 'Saved in this browser.' : '<b>Could not save in this browser: the data will be gone after a reload.</b>') + '</p>';
+  $('report').hidden = false;
+}
+function renderHistory() {
+  $('histPanel').hidden = $('mergeBox').hidden = !D; $('runBtn').disabled = !D;
+  ['clearYes', 'clearNo'].forEach(id => { $(id).hidden = true; }); $('clearBtn').hidden = false;
+  if (!D) { $('nextHint').textContent = 'Start with at least 8 weeks of sales history.'; return; }
+  const last = D.days[D.days.length - 1];
+  $('nextHint').textContent = 'Data on file runs to ' + dname(last, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'}) + '. Drop the next sales file (from ' + dname(addDays(last, 1), {weekday: 'short', day: 'numeric', month: 'short'}) + ') to move the plan forward.';
+  $('histSum').textContent = fmt(D.days.length) + ' trading days, ' + shortD(D.days[0]) + ' to ' + shortD(last) + ', from ' + D.files.length + (D.files.length === 1 ? ' file.' : ' files. Newest first.');
+  $('histTbl').querySelector('tbody').innerHTML = D.files.slice().reverse().map(f => '<tr><td>' + esc(f.name) + '</td><td>' + shortD(f.first) + ' – ' + shortD(f.last) + '</td><td>' + fmt(f.rows) + '</td><td>' + new Date(f.at).toLocaleString('en-CA', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) + '</td></tr>').join('');
+}
+function buildPlan(added, go) {
+  const P = toP(D), cp = Math.min(95, Math.max(5, +$('costPct').value || 35)) / 100, fx = +$('fx').value || 1, cr = 1 - cp;
+  const picks = selectSkus(P, +$('nSku').value || 20, (+$('cov').value || 0) / 100), t = P.cal.length, hs = Math.max(0, t - 42);
+  if (!picks.length) { showErr('No product meets the minimum-days rule. Lower it in Settings.'); return false; }
+  const quick = [];
+  const skus = picks.map((o, j) => {
+    const f = engine(o.s, P.cal, t, cr), fc = [0, 1, 2, 3, 4, 5, 6].map(f), price = quant(o.it.prices.slice(-30), .5) * fx;
+    const cost = o.it.costs.length ? quant(o.it.costs.slice(-30), .5) * fx : price * cp, openV = o.s.filter(v => v != null);
+    let e1 = 0, e2 = 0, a = 0; const opens = []; o.s.forEach((v, i) => { if (v != null && i >= 56) opens.push(i); });
+    opens.slice(-28).forEach(i => { const g = engine(o.s, P.cal, i, cr)(0), prev = o.s.slice(0, i).filter(v => v != null).slice(-7); e1 += Math.abs(o.s[i] - g.p50); e2 += Math.abs(o.s[i] - mean(prev)); a += o.s[i]; });
+    quick.push([nice(o.it.name), a ? 100 * e1 / a : NaN, a ? 100 * e2 / a : NaN]);
+    return {sku: 'U' + String(j + 1).padStart(3, '0'), name: nice(o.it.name), price, cost, hist: o.s.slice(hs),
+      fc: fc.map(x => [x.p10, x.p50, x.p90]), ma: mean(openV.slice(-7)), bake: fc[0].bake};
+  });
+  const lastFile = D.files[D.files.length - 1];
+  S = {mode: 'upload', engine: 'Preview engine (not Chronos)', source: lastFile.name + (D.files.length > 1 ? ' and ' + (D.files.length - 1) + ' earlier ' + (D.files.length === 2 ? 'file' : 'files') : ''),
+    fileName: lastFile.name, at: lastFile.at, added, lastDate: P.last, histStart: P.cal[hs], skus, quick};
+  restoreApprovals(); render(); flash($('planTitle'));
+  if (go) location.hash = 'plan';
+  return true;
+}
+function saveSettings() { const o = {}; SETTINGS.forEach(id => { o[id] = $(id).value; }); store.set(SKEY, o); }
+function loadSettings() { const o = store.get(SKEY) || {}; SETTINGS.forEach(id => { if (o[id] != null && o[id] !== '') $(id).value = o[id]; }); }
+function renderQuick() {
+  $('quick').hidden = !S.quick;
+  if (S.quick) $('quickTbl').querySelector('tbody').innerHTML = S.quick.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + (isFinite(r[1]) ? r[1].toFixed(1) + '%' : '—') + '</td><td>' + (isFinite(r[2]) ? r[2].toFixed(1) + '%' : '—') + '</td></tr>').join('');
+}
+
+/* ---------- events ---------- */
+$('skuSel').addEventListener('change', e => { stopTour(); setSel(+e.target.value); });
+$('sheet').addEventListener('click', e => {
+  const b = e.target.closest('[data-ap]'); if (b) { const i = +b.dataset.ap, k = S.skus[i]; k.status = k.approved === k.bake ? 'Approved' : 'Edited'; saveApprovals(); renderSheet(); renderFigs(S.skus.reduce((s, k) => s + k.bake, 0), S.skus.reduce((s, k) => s + Math.ceil(k.ma), 0)); return; }
+  const tr = e.target.closest('tr[data-i]'); if (tr && e.target.tagName !== 'INPUT') { stopTour(); setSel(+tr.dataset.i); }
+});
+$('sheet').addEventListener('change', e => { if (e.target.tagName !== 'INPUT') return; const i = +e.target.id.slice(1), v = Math.max(0, Math.round(+e.target.value || 0)); S.skus[i].approved = v; e.target.value = v; if (S.skus[i].status !== 'Pending') S.skus[i].status = v === S.skus[i].bake ? 'Approved' : 'Edited'; saveApprovals(); renderSheet(); });
+$('approveAll').addEventListener('click', () => { S.skus.forEach(k => { if (k.status === 'Pending') k.status = k.approved === k.bake ? 'Approved' : 'Edited'; }); saveApprovals(); render(); });
+$('resetPlan').addEventListener('click', () => { S.skus.forEach(k => { k.approved = k.bake; k.status = 'Pending'; }); saveApprovals(); render(); });
+$('copyPlan').addEventListener('click', () => {
+  const d = addDays(S.lastDate, 1), txt = 'date,product,recommended_bake,approved_quantity,status\n' + S.skus.map(k => [d, '"' + k.name.replace(/"/g, '""') + '"', k.bake, k.status === 'Pending' ? '' : k.approved, k.status].join(',')).join('\n');
+  const done = m => { $('copyMsg').textContent = m; };
+  navigator.clipboard.writeText(txt).then(() => done('Copied ' + S.skus.length + ' lines.'), () => { $('copyBox').value = txt; $('copyBox').hidden = false; $('copyBox').select(); done('Copy blocked here: select the text below.'); });
+});
+$('copyTpl').addEventListener('click', e => { navigator.clipboard.writeText($('tpl').textContent).then(() => e.target.textContent = 'Copied', () => e.target.textContent = 'Select the text above'); });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) readFile(f); });
+SETTINGS.forEach(id => $(id).addEventListener('change', () => { saveSettings(); if (D && buildPlan(S && S.mode === 'upload' ? S.added : 0, false)) $('setMsg').textContent = 'Plan rebuilt with the new settings.'; }));
+$('runBtn').addEventListener('click', () => { if (D && buildPlan(S && S.mode === 'upload' ? S.added : 0, true)) $('setMsg').textContent = ''; });
+$('clearBtn').addEventListener('click', () => { $('clearBtn').hidden = true; $('clearYes').hidden = $('clearNo').hidden = false; $('clearYes').focus(); });
+$('clearNo').addEventListener('click', renderHistory);
+$('clearYes').addEventListener('click', () => { try { localStorage.removeItem(DKEY); } catch (e) {} D = null; sel = 0; $('report').hidden = true; $('upErr').hidden = true; renderHistory(); loadDemo(); location.hash = 'plan'; });
+
+function route() {
+  const v = ['plan', 'performance', 'upload'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'plan';
+  ['plan', 'performance', 'upload'].forEach(n => { $('v-' + n).hidden = n !== v; });
+  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v));
+  document.querySelectorAll('nav a[aria-current]').forEach(a => a.setAttribute('aria-current', 'page'));
+  $('pageTitle').textContent = {plan: 'Bake plan', performance: 'Performance', upload: 'Upload data'}[v];
+  if (!route.done) { $('v-' + v).querySelectorAll(':scope > *').forEach((c, i) => { c.style.setProperty('--i', Math.min(i, 6)); c.classList.add('rv'); }); route.done = true; }
+  else if (route.last !== v) window.scrollTo(0, 0);
+  route.last = v;
+  if (v !== 'plan') stopTour();
+  if (v === 'plan') { anim.plan = anim.multi = true; drawPlan(); drawMulti(); }
+  if (v === 'performance') { anim.wape = true; drawWape(); }
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- theme, product cycling ---------- */
+const THK = 'ff-theme';
+function setTheme(m) { if (m) document.documentElement.dataset.theme = m; else delete document.documentElement.dataset.theme;
+  const dark = m ? m === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; $('themeBtn').innerHTML = ic(dark ? 'sun' : 'moon'); }
+setTheme(store.get(THK));
+$('themeBtn').addEventListener('click', () => { const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), nx = cur === 'dark' ? 'light' : 'dark'; store.set(THK, nx); setTheme(nx); });
+let tour = null;
+function tourBtn() { const b = $('tourBtn'); b.innerHTML = ic(tour ? 'pause' : 'play', 16) + (tour ? 'Stop cycling' : 'Cycle products'); b.classList.toggle('on', !!tour); b.setAttribute('aria-pressed', !!tour); }
+function stopTour() { if (tour) { clearInterval(tour); tour = null; tourBtn(); } }
+$('tourBtn').addEventListener('click', () => { if (tour) return stopTour(); tour = setInterval(() => setSel((sel + 1) % S.skus.length), 3500); setSel((sel + 1) % S.skus.length); tourBtn(); });
+tourBtn();
+$('toSheet').addEventListener('click', () => $('sheetCard').scrollIntoView({behavior: RM.matches ? 'auto' : 'smooth', block: 'start'}));
+loadSettings();
+D = loadData();
+if (!(D && toP(D).cal.length >= 56 && buildPlan(0, false))) { if (!D) D = null; loadDemo(); }
+renderPerf(); renderHistory(); route();
+}
+</script>
+</body>
+</html>
